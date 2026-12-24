@@ -1,0 +1,49 @@
+name: Plugin CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint-and-verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '7.4', '8.1', '8.2', '8.3' ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Lint PHP files
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Verify JS syntax
+        run: |
+          node --check assets/frontend.js
+          node --check assets/admin.js
+          node --check blocks/video-card/editor.js
+
+      - name: Run unit verification suite
+        run: php tests/verify-plugin.php
+
+      - name: WordPress.org PCP guardrail check
+        run: |
+          if grep -rnE "\b(WP_CONTENT_DIR|WP_PLUGIN_DIR|WPMU_PLUGIN_DIR)\b|\bwp_remote_(get|post)\(|\bsslverify\b|\bparse_url\(" . --include="*.php" --exclude-dir=.git --exclude-dir=tests; then
+            echo "PCP forbidden pattern detected!" && exit 1
+          fi
+          if grep -rnE "innerHTML" assets/ blocks/; then
+            echo "Forbidden innerHTML usage detected!" && exit 1
+          fi
+          SHORT_DESC=$(sed -n '/^License URI:/,/^== Description ==/p' readme.txt | grep -v '^License URI:' | grep -v '^== Description ==' | tr -d '\n' | sed 's/^ *//;s/ *$//')
+          LEN=${#SHORT_DESC}
+          echo "readme.txt short description length: $LEN"
+          test "$LEN" -gt 10 -a "$LEN" -le 150
