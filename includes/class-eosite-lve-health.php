@@ -33,7 +33,7 @@ class Eosite_Lve_Health {
 	 */
 	public static function register_site_health_test( array $tests ): array {
 		$tests['direct']['eosite_lve_status'] = array(
-			'label' => __( 'EOSITE Lite Video Embed & SEO', 'eosite-lite-video-embed' ),
+			'label' => __( 'EOSITE Video Facade – Fast Embeds & Video SEO', 'eosite-video-facade' ),
 			'test'  => array( __CLASS__, 'run_site_health_test' ),
 		);
 		return $tests;
@@ -51,31 +51,33 @@ class Eosite_Lve_Health {
 		$pretty_url  = '' !== (string) get_option( 'permalink_structure', '' );
 
 		$status      = ( $sitemap_on && ! $pretty_url ) ? 'recommended' : 'good';
+		$thumb_stats = Eosite_Lve_Thumbs::get_stats();
 		$description = sprintf(
 			/* translators: 1: post count, 2: wide count, 3: short count, 4: chapter count */
-			__( 'Indexed %1$d posts with video cards (%2$d Wide, %3$d Short, %4$d Key Moment chapters). Schema: %5$s. Sitemap: %6$s.', 'eosite-lite-video-embed' ),
+			__( 'Indexed %1$d posts with video cards (%2$d Wide, %3$d Short, %4$d Key Moment chapters). Cached thumbnails: %5$d. Schema: %6$s. Sitemap: %7$s.', 'eosite-video-facade' ),
 			(int) $inventory['total_posts'],
 			(int) $inventory['total_wide'],
 			(int) $inventory['total_short'],
 			(int) $inventory['total_chapters'],
-			$schema_on ? __( 'enabled', 'eosite-lite-video-embed' ) : __( 'disabled', 'eosite-lite-video-embed' ),
-			$sitemap_on ? __( 'enabled', 'eosite-lite-video-embed' ) : __( 'disabled', 'eosite-lite-video-embed' )
+			(int) $thumb_stats['count'],
+			$schema_on ? __( 'enabled', 'eosite-video-facade' ) : __( 'disabled', 'eosite-video-facade' ),
+			$sitemap_on ? __( 'enabled', 'eosite-video-facade' ) : __( 'disabled', 'eosite-video-facade' )
 		);
 
 		return array(
 			'label'       => 'good' === $status
-				? __( 'EOSITE Lite Video Embed & SEO is configured cleanly', 'eosite-lite-video-embed' )
-				: __( 'Video Sitemap requires pretty permalinks', 'eosite-lite-video-embed' ),
+				? __( 'EOSITE Video Facade is configured cleanly', 'eosite-video-facade' )
+				: __( 'Video Sitemap requires pretty permalinks', 'eosite-video-facade' ),
 			'status'      => $status,
 			'badge'       => array(
-				'label' => __( 'Performance', 'eosite-lite-video-embed' ),
+				'label' => __( 'Performance', 'eosite-video-facade' ),
 				'color' => 'good' === $status ? 'blue' : 'orange',
 			),
 			'description' => '<p>' . esc_html( $description ) . '</p>',
 			'actions'     => sprintf(
 				'<a href="%s">%s</a>',
-				esc_url( admin_url( 'options-general.php?page=eosite-lite-video-embed' ) ),
-				esc_html__( 'Open Lite Video Embed settings', 'eosite-lite-video-embed' )
+				esc_url( admin_url( 'options-general.php?page=eosite-video-facade' ) ),
+				esc_html__( 'Open Video Facade settings', 'eosite-video-facade' )
 			),
 			'test'        => 'eosite_lve_status',
 		);
@@ -91,16 +93,17 @@ class Eosite_Lve_Health {
 		$settings  = Eosite_Lve_Settings::get_all();
 		$inventory = Eosite_Lve_Inventory::collect_all( false );
 
-		$info['eosite-lite-video-embed'] = array(
-			'label'  => __( 'EOSITE Lite Video Embed & SEO', 'eosite-lite-video-embed' ),
+		$info['eosite-video-facade'] = array(
+			'label'  => __( 'EOSITE Video Facade – Fast Embeds & Video SEO', 'eosite-video-facade' ),
 			'fields' => array(
-				'version'    => array( 'label' => 'Version', 'value' => EOSITE_LVE_VERSION ),
-				'placement'  => array( 'label' => 'Card Placement', 'value' => (string) $settings['placement'] ),
-				'post_types' => array( 'label' => 'Enabled Post Types', 'value' => implode( ', ', (array) $settings['post_types'] ) ),
-				'api_key'    => array( 'label' => 'YouTube API v3 Key', 'value' => Eosite_Lve_Settings::has_api_key() ? 'configured (masked)' : 'not set (oEmbed fallback)' ),
-				'posts'      => array( 'label' => 'Posts With Videos', 'value' => (string) $inventory['total_posts'] ),
-				'chapters'   => array( 'label' => 'Total Key Moments', 'value' => (string) $inventory['total_chapters'] ),
-				'sitemap'    => array( 'label' => 'Video Sitemap URL', 'value' => home_url( '/video-sitemap.xml' ) ),
+				'version'     => array( 'label' => 'Version', 'value' => EOSITE_LVE_VERSION ),
+				'placement'   => array( 'label' => 'Card Placement', 'value' => (string) $settings['placement'] ),
+				'post_types'  => array( 'label' => 'Enabled Post Types', 'value' => implode( ', ', (array) $settings['post_types'] ) ),
+				'thumb_cache' => array( 'label' => 'Local Thumbnail Cache', 'value' => ! empty( $settings['local_thumb_cache'] ) ? 'enabled' : 'disabled' ),
+				'api_key'     => array( 'label' => 'YouTube API v3 Key', 'value' => Eosite_Lve_Settings::has_api_key() ? 'configured (masked)' : 'not set (oEmbed fallback)' ),
+				'posts'       => array( 'label' => 'Posts With Videos', 'value' => (string) $inventory['total_posts'] ),
+				'chapters'    => array( 'label' => 'Total Key Moments', 'value' => (string) $inventory['total_chapters'] ),
+				'sitemap'     => array( 'label' => 'Video Sitemap URL', 'value' => home_url( '/video-sitemap.xml' ) ),
 			),
 		);
 
@@ -117,8 +120,8 @@ class Eosite_Lve_Health {
 		wp_register_ability_category(
 			'eosite-video-seo',
 			array(
-				'label'       => __( 'EOSITE Video SEO', 'eosite-lite-video-embed' ),
-				'description' => __( 'Inspect video cards, Key Moments chapters, and video sitemap status.', 'eosite-lite-video-embed' ),
+				'label'       => __( 'EOSITE Video SEO', 'eosite-video-facade' ),
+				'description' => __( 'Inspect video cards, Key Moments chapters, and video sitemap status.', 'eosite-video-facade' ),
 			)
 		);
 	}
@@ -134,8 +137,8 @@ class Eosite_Lve_Health {
 		wp_register_ability(
 			'eosite-lve/get-inventory',
 			array(
-				'label'               => __( 'Get Video Inventory', 'eosite-lite-video-embed' ),
-				'description'         => __( 'Returns summary counts and indexed posts with Wide/Short video cards and Key Moments chapters.', 'eosite-lite-video-embed' ),
+				'label'               => __( 'Get Video Inventory', 'eosite-video-facade' ),
+				'description'         => __( 'Returns summary counts and indexed posts with Wide/Short video cards and Key Moments chapters.', 'eosite-video-facade' ),
 				'category'            => 'eosite-video-seo',
 				'permission_callback' => function () {
 					return current_user_can( 'edit_posts' );
@@ -149,8 +152,8 @@ class Eosite_Lve_Health {
 		wp_register_ability(
 			'eosite-lve/get-post-videos',
 			array(
-				'label'               => __( 'Get Post Video Metadata', 'eosite-lite-video-embed' ),
-				'description'         => __( 'Returns Wide/Short YouTube URLs, chapters, duration, and generated VideoObject JSON-LD for a post.', 'eosite-lite-video-embed' ),
+				'label'               => __( 'Get Post Video Metadata', 'eosite-video-facade' ),
+				'description'         => __( 'Returns Wide/Short YouTube URLs, chapters, duration, and generated VideoObject JSON-LD for a post.', 'eosite-video-facade' ),
 				'category'            => 'eosite-video-seo',
 				'input_schema'        => array(
 					'type'       => 'object',
@@ -175,8 +178,8 @@ class Eosite_Lve_Health {
 		wp_register_ability(
 			'eosite-lve/flush-cache',
 			array(
-				'label'               => __( 'Flush Video Inventory Cache', 'eosite-lite-video-embed' ),
-				'description'         => __( 'Clears the cached video inventory transient so /video-sitemap.xml rebuilds cleanly.', 'eosite-lite-video-embed' ),
+				'label'               => __( 'Flush Video Inventory Cache', 'eosite-video-facade' ),
+				'description'         => __( 'Clears the cached video inventory transient so /video-sitemap.xml rebuilds cleanly.', 'eosite-video-facade' ),
 				'category'            => 'eosite-video-seo',
 				'permission_callback' => function () {
 					return current_user_can( 'manage_options' );
@@ -191,8 +194,8 @@ class Eosite_Lve_Health {
 		wp_register_ability(
 			'eosite-lve/get-sitemap-url',
 			array(
-				'label'               => __( 'Get Video Sitemap URL', 'eosite-lite-video-embed' ),
-				'description'         => __( 'Returns the active /video-sitemap.xml URL and whether sitemap generation is enabled.', 'eosite-lite-video-embed' ),
+				'label'               => __( 'Get Video Sitemap URL', 'eosite-video-facade' ),
+				'description'         => __( 'Returns the active /video-sitemap.xml URL and whether sitemap generation is enabled.', 'eosite-video-facade' ),
 				'category'            => 'eosite-video-seo',
 				'permission_callback' => function () {
 					return current_user_can( 'read' );
@@ -241,6 +244,14 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		public function scan() {
 			$inv = Eosite_Lve_Inventory::collect_all( true );
 			WP_CLI::success( sprintf( 'Scanned %d posts with video cards (%d chapters).', $inv['total_posts'], $inv['total_chapters'] ) );
+		}
+
+		/**
+		 * Purge locally cached thumbnails from wp-content/uploads/eosite-video-facade/thumbs/.
+		 */
+		public function purge_thumbs() {
+			$count = Eosite_Lve_Thumbs::purge_all();
+			WP_CLI::success( sprintf( 'Purged %d cached thumbnails.', $count ) );
 		}
 	}
 }

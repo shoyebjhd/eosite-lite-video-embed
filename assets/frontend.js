@@ -2,7 +2,36 @@
 	'use strict';
 
 	var cfg = window.eositeLveConfig || {};
-	var host = cfg.privacyHost || 'https://www.youtube-nocookie.com';
+	var ytHost = cfg.privacyHost || 'https://www.youtube-nocookie.com';
+	var preconnected = {};
+
+	function addPreconnect(origin) {
+		if (!origin || preconnected[origin] || !document.head) {
+			return;
+		}
+		preconnected[origin] = true;
+		var link = document.createElement('link');
+		link.rel = 'preconnect';
+		link.href = origin;
+		link.crossOrigin = 'anonymous';
+		document.head.appendChild(link);
+	}
+
+	function warmConnection(ev) {
+		var el = ev.target && ev.target.closest ? ev.target.closest('.eosite-lve-facade, .eosite-lve-chapter-pill') : null;
+		if (!el) {
+			return;
+		}
+		var provider = el.getAttribute('data-provider') || 'youtube';
+		if (provider === 'vimeo') {
+			addPreconnect('https://player.vimeo.com');
+		} else {
+			addPreconnect(ytHost);
+		}
+	}
+
+	document.addEventListener('pointerenter', warmConnection, true);
+	document.addEventListener('focusin', warmConnection, true);
 
 	function sendTrack(postId, eventName) {
 		if (!cfg.trackUrl || !postId) {
@@ -24,20 +53,48 @@
 		} catch (e) {}
 	}
 
-	function buildIframe(videoId, startSeconds, title) {
-		var params = new URLSearchParams({
-			autoplay: '1',
-			rel: '0',
-			modestbranding: '1',
-			playsinline: '1'
-		});
-		if (startSeconds > 0) {
-			params.set('start', String(startSeconds));
-		}
+	function buildIframe(provider, videoId, startSeconds, title) {
 		var iframe = document.createElement('iframe');
 		iframe.className = 'eosite-lve-iframe';
-		iframe.src = host + '/embed/' + encodeURIComponent(videoId) + '?' + params.toString();
-		iframe.title = title || 'YouTube video player';
+
+		if (provider === 'vimeo') {
+			var vParams = new URLSearchParams({
+				autoplay: '1',
+				dnt: '1'
+			});
+			if (cfg.mute) {
+				vParams.set('muted', '1');
+			}
+			if (cfg.loop) {
+				vParams.set('loop', '1');
+			}
+			var hash = startSeconds > 0 ? '#t=' + String(startSeconds) + 's' : '';
+			iframe.src = 'https://player.vimeo.com/video/' + encodeURIComponent(videoId) + '?' + vParams.toString() + hash;
+			iframe.title = title || 'Vimeo video player';
+		} else {
+			var params = new URLSearchParams({
+				autoplay: '1',
+				rel: cfg.rel === 1 ? '1' : '0',
+				modestbranding: '1',
+				playsinline: '1'
+			});
+			if (cfg.mute) {
+				params.set('mute', '1');
+			}
+			if (cfg.loop) {
+				params.set('loop', '1');
+				params.set('playlist', videoId);
+			}
+			if (cfg.captions) {
+				params.set('cc_load_policy', '1');
+			}
+			if (startSeconds > 0) {
+				params.set('start', String(startSeconds));
+			}
+			iframe.src = ytHost + '/embed/' + encodeURIComponent(videoId) + '?' + params.toString();
+			iframe.title = title || 'YouTube video player';
+		}
+
 		iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
 		iframe.allowFullscreen = true;
 		iframe.setAttribute('loading', 'eager');
@@ -45,14 +102,14 @@
 		return iframe;
 	}
 
-	function mountPlayer(card, videoId, startSeconds, title, postId, eventName) {
+	function mountPlayer(card, provider, videoId, startSeconds, title, postId, eventName) {
 		if (!card || !videoId) {
 			return;
 		}
 		while (card.firstChild) {
 			card.removeChild(card.firstChild);
 		}
-		card.appendChild(buildIframe(videoId, startSeconds, title));
+		card.appendChild(buildIframe(provider || 'youtube', videoId, startSeconds, title));
 		sendTrack(postId, eventName);
 	}
 
@@ -63,6 +120,7 @@
 			var card = facade.closest('.eosite-lve-card');
 			mountPlayer(
 				card,
+				facade.getAttribute('data-provider') || 'youtube',
 				facade.getAttribute('data-video-id') || '',
 				parseInt(facade.getAttribute('data-start') || '0', 10) || 0,
 				facade.getAttribute('data-title') || '',
@@ -75,6 +133,7 @@
 		var pill = ev.target.closest('.eosite-lve-chapter-pill');
 		if (pill) {
 			ev.preventDefault();
+			var provider = pill.getAttribute('data-provider') || 'youtube';
 			var videoId = pill.getAttribute('data-video-id') || '';
 			var start = parseInt(pill.getAttribute('data-start') || '0', 10) || 0;
 			var postId = pill.getAttribute('data-post-id') || '0';
@@ -95,7 +154,7 @@
 				var existingFrame = targetCard.querySelector('iframe');
 				existingTitle = existingBtn ? (existingBtn.getAttribute('data-title') || '') : (existingFrame ? existingFrame.title : '');
 			}
-			mountPlayer(targetCard, videoId, start, existingTitle, postId, 'chapter_jump');
+			mountPlayer(targetCard, provider, videoId, start, existingTitle, postId, 'chapter_jump');
 		}
 	});
 })();

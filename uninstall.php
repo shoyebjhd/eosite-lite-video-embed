@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall cleanup for EOSITE Lite Video Embed & SEO.
+ * Uninstall cleanup for EOSITE Video Facade – Fast Embeds & Video SEO.
  *
  * @package Eosite_Lve
  */
@@ -18,6 +18,7 @@ $eosite_lve_meta_keys = array(
 	'_eosite_lve_chapters',
 	'_eosite_lve_duration',
 	'_eosite_lve_upload_date',
+	'_eosite_lve_custom_poster',
 	'_eosite_lve_plays',
 	'_eosite_lve_chapter_jumps',
 );

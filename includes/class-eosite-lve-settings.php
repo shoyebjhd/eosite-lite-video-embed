@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings management, API key masking, and JSON export/import.
+ * Settings management, API key masking, thumbnail cache purge, and JSON export/import.
  *
  * @package Eosite_Lve
  */
@@ -32,6 +32,7 @@ class Eosite_Lve_Settings {
 		add_action( 'admin_init', array( __CLASS__, 'register_setting' ) );
 		add_action( 'admin_post_eosite_lve_export_settings', array( __CLASS__, 'handle_export' ) );
 		add_action( 'admin_post_eosite_lve_import_settings', array( __CLASS__, 'handle_import' ) );
+		add_action( 'admin_post_eosite_lve_purge_thumbs', array( __CLASS__, 'handle_purge_thumbs' ) );
 		add_action( 'update_option_' . self::OPTION_KEY, array( __CLASS__, 'on_option_updated' ), 10, 2 );
 	}
 
@@ -42,19 +43,30 @@ class Eosite_Lve_Settings {
 	 */
 	public static function defaults(): array {
 		return array(
-			'post_types'         => array( 'post', 'page' ),
-			'placement'          => 'after_content',
-			'auto_facade_blocks' => 1,
-			'enable_schema'      => 1,
-			'enable_sitemap'     => 1,
-			'enable_tracking'    => 1,
-			'privacy_enhanced'   => 1,
-			'youtube_api_key'    => '',
-			'accent_color'       => '#2563eb',
-			'wide_label'         => 'Full Video Guide',
-			'short_label'        => 'Quick Short',
-			'chapters_heading'   => 'Key Moments',
-			'max_thumbnail_res'  => 'hqdefault',
+			'post_types'          => array( 'post', 'page' ),
+			'placement'           => 'after_content',
+			'auto_facade_blocks'  => 1,
+			'auto_facade_vimeo'   => 1,
+			'local_thumb_cache'   => 1,
+			'enable_schema'       => 1,
+			'seek_to_action'      => 1,
+			'enable_sitemap'      => 1,
+			'enable_tracking'     => 1,
+			'privacy_enhanced'    => 1,
+			'hero_lcp_priority'   => 0,
+			'play_button_style'   => 'classic',
+			'player_mute'         => 0,
+			'player_loop'         => 0,
+			'player_captions'     => 0,
+			'player_rel'          => 1,
+			'gdpr_notice_enabled' => 0,
+			'gdpr_notice_text'    => 'Clicking play loads an external video player.',
+			'youtube_api_key'     => '',
+			'accent_color'        => '#2563eb',
+			'wide_label'          => 'Full Video Guide',
+			'short_label'         => 'Quick Short',
+			'chapters_heading'    => 'Key Moments',
+			'max_thumbnail_res'   => 'maxresdefault',
 		);
 	}
 
@@ -181,7 +193,12 @@ class Eosite_Lve_Settings {
 
 		$res = isset( $input['max_thumbnail_res'] ) ? sanitize_key( (string) $input['max_thumbnail_res'] ) : $defaults['max_thumbnail_res'];
 		if ( ! in_array( $res, array( 'hqdefault', 'sddefault', 'maxresdefault' ), true ) ) {
-			$res = 'hqdefault';
+			$res = 'maxresdefault';
+		}
+
+		$play_style = isset( $input['play_button_style'] ) ? sanitize_key( (string) $input['play_button_style'] ) : $defaults['play_button_style'];
+		if ( ! in_array( $play_style, array( 'classic', 'glass', 'pill', 'minimal' ), true ) ) {
+			$play_style = 'classic';
 		}
 
 		$accent = isset( $input['accent_color'] ) ? sanitize_hex_color( (string) $input['accent_color'] ) : $defaults['accent_color'];
@@ -200,19 +217,30 @@ class Eosite_Lve_Settings {
 		}
 
 		$clean = array(
-			'post_types'         => array_values( array_unique( $post_types ) ),
-			'placement'          => $placement,
-			'auto_facade_blocks' => empty( $input['auto_facade_blocks'] ) ? 0 : 1,
-			'enable_schema'      => empty( $input['enable_schema'] ) ? 0 : 1,
-			'enable_sitemap'     => empty( $input['enable_sitemap'] ) ? 0 : 1,
-			'enable_tracking'    => empty( $input['enable_tracking'] ) ? 0 : 1,
-			'privacy_enhanced'   => empty( $input['privacy_enhanced'] ) ? 0 : 1,
-			'youtube_api_key'    => $api_key,
-			'accent_color'       => $accent,
-			'wide_label'         => isset( $input['wide_label'] ) ? sanitize_text_field( (string) $input['wide_label'] ) : $defaults['wide_label'],
-			'short_label'        => isset( $input['short_label'] ) ? sanitize_text_field( (string) $input['short_label'] ) : $defaults['short_label'],
-			'chapters_heading'   => isset( $input['chapters_heading'] ) ? sanitize_text_field( (string) $input['chapters_heading'] ) : $defaults['chapters_heading'],
-			'max_thumbnail_res'  => $res,
+			'post_types'          => array_values( array_unique( $post_types ) ),
+			'placement'           => $placement,
+			'auto_facade_blocks'  => empty( $input['auto_facade_blocks'] ) ? 0 : 1,
+			'auto_facade_vimeo'   => empty( $input['auto_facade_vimeo'] ) ? 0 : 1,
+			'local_thumb_cache'   => empty( $input['local_thumb_cache'] ) ? 0 : 1,
+			'enable_schema'       => empty( $input['enable_schema'] ) ? 0 : 1,
+			'seek_to_action'      => empty( $input['seek_to_action'] ) ? 0 : 1,
+			'enable_sitemap'      => empty( $input['enable_sitemap'] ) ? 0 : 1,
+			'enable_tracking'     => empty( $input['enable_tracking'] ) ? 0 : 1,
+			'privacy_enhanced'    => empty( $input['privacy_enhanced'] ) ? 0 : 1,
+			'hero_lcp_priority'   => empty( $input['hero_lcp_priority'] ) ? 0 : 1,
+			'play_button_style'   => $play_style,
+			'player_mute'         => empty( $input['player_mute'] ) ? 0 : 1,
+			'player_loop'         => empty( $input['player_loop'] ) ? 0 : 1,
+			'player_captions'     => empty( $input['player_captions'] ) ? 0 : 1,
+			'player_rel'          => empty( $input['player_rel'] ) ? 0 : 1,
+			'gdpr_notice_enabled' => empty( $input['gdpr_notice_enabled'] ) ? 0 : 1,
+			'gdpr_notice_text'    => isset( $input['gdpr_notice_text'] ) ? sanitize_text_field( (string) $input['gdpr_notice_text'] ) : $defaults['gdpr_notice_text'],
+			'youtube_api_key'     => $api_key,
+			'accent_color'        => $accent,
+			'wide_label'          => isset( $input['wide_label'] ) ? sanitize_text_field( (string) $input['wide_label'] ) : $defaults['wide_label'],
+			'short_label'         => isset( $input['short_label'] ) ? sanitize_text_field( (string) $input['short_label'] ) : $defaults['short_label'],
+			'chapters_heading'    => isset( $input['chapters_heading'] ) ? sanitize_text_field( (string) $input['chapters_heading'] ) : $defaults['chapters_heading'],
+			'max_thumbnail_res'   => $res,
 		);
 
 		self::$cache = $clean;
@@ -237,11 +265,24 @@ class Eosite_Lve_Settings {
 	}
 
 	/**
+	 * Purge locally cached thumbnails from Settings UI.
+	 */
+	public static function handle_purge_thumbs() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to purge cached thumbnails.', 'eosite-video-facade' ) );
+		}
+		check_admin_referer( 'eosite_lve_purge_thumbs' );
+		Eosite_Lve_Thumbs::purge_all();
+		wp_safe_redirect( admin_url( 'options-general.php?page=eosite-video-facade&tab=settings&eosite_lve_notice=thumbs_purged' ) );
+		exit;
+	}
+
+	/**
 	 * Export non-secret settings as JSON download.
 	 */
 	public static function handle_export() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to export settings.', 'eosite-lite-video-embed' ) );
+			wp_die( esc_html__( 'You do not have permission to export settings.', 'eosite-video-facade' ) );
 		}
 		check_admin_referer( 'eosite_lve_export_settings' );
 
@@ -249,7 +290,7 @@ class Eosite_Lve_Settings {
 		unset( $settings['youtube_api_key'] );
 
 		$payload = array(
-			'plugin'      => 'eosite-lite-video-embed',
+			'plugin'      => 'eosite-video-facade',
 			'version'     => EOSITE_LVE_VERSION,
 			'exported_at' => gmdate( 'c' ),
 			'settings'    => $settings,
@@ -257,7 +298,7 @@ class Eosite_Lve_Settings {
 
 		nocache_headers();
 		header( 'Content-Type: application/json; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="eosite-lite-video-embed-settings.json"' );
+		header( 'Content-Disposition: attachment; filename="eosite-video-facade-settings.json"' );
 		echo wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
 		exit;
 	}
@@ -267,11 +308,11 @@ class Eosite_Lve_Settings {
 	 */
 	public static function handle_import() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to import settings.', 'eosite-lite-video-embed' ) );
+			wp_die( esc_html__( 'You do not have permission to import settings.', 'eosite-video-facade' ) );
 		}
 		check_admin_referer( 'eosite_lve_import_settings' );
 
-		$redirect_base = admin_url( 'options-general.php?page=eosite-lite-video-embed&tab=import-export' );
+		$redirect_base = admin_url( 'options-general.php?page=eosite-video-facade&tab=import-export' );
 
 		if ( empty( $_FILES['eosite_lve_settings_file']['tmp_name'] ) || ! is_uploaded_file( $_FILES['eosite_lve_settings_file']['tmp_name'] ) ) {
 			wp_safe_redirect( add_query_arg( 'eosite_lve_notice', 'import_missing', $redirect_base ) );
@@ -299,7 +340,6 @@ class Eosite_Lve_Settings {
 			exit;
 		}
 
-		// Preserve existing API key on import unless JSON intentionally omits it.
 		$incoming = $decoded['settings'];
 		unset( $incoming['youtube_api_key'] );
 		$incoming['youtube_api_key'] = EOSITE_LVE_MASK;

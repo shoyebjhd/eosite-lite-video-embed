@@ -122,6 +122,55 @@
 	fill: var(--eosite-lve-accent);
 }
 
+.eosite-lve-play--glass {
+	width: 68px;
+	height: 68px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.56);
+	border: 1.5px solid rgba(255, 255, 255, 0.45);
+	backdrop-filter: blur(8px);
+	box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35);
+}
+
+.eosite-lve-facade:hover .eosite-lve-play--glass,
+.eosite-lve-facade:focus-visible .eosite-lve-play--glass {
+	background: var(--eosite-lve-accent);
+	border-color: transparent;
+}
+
+.eosite-lve-play--pill {
+	gap: 0.4rem;
+	padding: 10px 20px;
+	border-radius: 999px;
+	background: var(--eosite-lve-accent);
+	color: #ffffff;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	box-shadow: 0 10px 24px rgba(15, 23, 42, 0.32);
+}
+
+.eosite-lve-play--minimal {
+	width: 64px;
+	height: 64px;
+	filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+}
+
+.eosite-lve-gdpr-note {
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: 12px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	background: rgba(15, 23, 42, 0.82);
+	color: #f1f5f9;
+	font-size: 11px;
+	line-height: 1.35;
+	text-align: center;
+	backdrop-filter: blur(4px);
+}
+
 .eosite-lve-iframe {
 	position: absolute;
 	inset: 0;

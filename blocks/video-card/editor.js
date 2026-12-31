@@ -37,30 +37,35 @@
 					null,
 					el(
 						PanelBody,
-						{ title: __('Video Card Settings', 'eosite-lite-video-embed'), initialOpen: true },
+						{ title: __('Video Card Settings', 'eosite-video-facade'), initialOpen: true },
 						el(TextControl, {
-							label: __('YouTube URL or ID (optional)', 'eosite-lite-video-embed'),
-							help: __('Leave blank to render the Wide/Short videos configured in the post meta box.', 'eosite-lite-video-embed'),
+							label: __('YouTube or Vimeo URL / ID (optional)', 'eosite-video-facade'),
+							help: __('Leave blank to render the Wide/Short videos configured in the post meta box.', 'eosite-video-facade'),
 							value: attrs.videoUrl,
 							onChange: function (val) { setAttributes({ videoUrl: val }); }
 						}),
 						el(SelectControl, {
-							label: __('Card Layout', 'eosite-lite-video-embed'),
+							label: __('Card Layout', 'eosite-video-facade'),
 							value: attrs.slot,
 							options: [
-								{ label: __('Dual (Wide + Short)', 'eosite-lite-video-embed'), value: 'both' },
-								{ label: __('Wide (16:9)', 'eosite-lite-video-embed'), value: 'wide' },
-								{ label: __('Short (9:16)', 'eosite-lite-video-embed'), value: 'short' }
+								{ label: __('Dual (Wide + Short)', 'eosite-video-facade'), value: 'both' },
+								{ label: __('Wide (16:9)', 'eosite-video-facade'), value: 'wide' },
+								{ label: __('Short (9:16)', 'eosite-video-facade'), value: 'short' }
 							],
 							onChange: function (val) { setAttributes({ slot: val }); }
 						}),
 						el(TextControl, {
-							label: __('Accessible Title Override', 'eosite-lite-video-embed'),
+							label: __('Accessible Title Override', 'eosite-video-facade'),
 							value: attrs.title,
 							onChange: function (val) { setAttributes({ title: val }); }
 						}),
+						el(TextControl, {
+							label: __('Custom Poster Image URL (optional)', 'eosite-video-facade'),
+							value: attrs.posterUrl,
+							onChange: function (val) { setAttributes({ posterUrl: val }); }
+						}),
 						el(TextareaControl, {
-							label: __('Chapters (MM:SS Label per line)', 'eosite-lite-video-embed'),
+							label: __('Chapters (MM:SS Label per line)', 'eosite-video-facade'),
 							value: attrs.chaptersText,
 							onChange: function (val) { setAttributes({ chaptersText: val }); }
 						})
@@ -69,13 +74,13 @@
 				el(
 					'div',
 					blockProps,
-					el('strong', { style: { display: 'block', marginBottom: '4px', fontSize: '14px' } }, __('EOSITE Video Card (Lite Facade)', 'eosite-lite-video-embed')),
+					el('strong', { style: { display: 'block', marginBottom: '4px', fontSize: '14px' } }, __('EOSITE Video Card (Fast Facade)', 'eosite-video-facade')),
 					el(
 						'span',
 						{ style: { fontSize: '13px', color: '#475569' } },
 						attrs.videoUrl
-							? __('Rendering lite facade for: ', 'eosite-lite-video-embed') + attrs.videoUrl + ' (' + attrs.slot + ')'
-							: __('Using post meta box videos — layout: ', 'eosite-lite-video-embed') + attrs.slot
+							? __('Rendering facade for: ', 'eosite-video-facade') + attrs.videoUrl + ' (' + attrs.slot + ')'
+							: __('Using post meta box videos — layout: ', 'eosite-video-facade') + attrs.slot
 					)
 				)
 			);

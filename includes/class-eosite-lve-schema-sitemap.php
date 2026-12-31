@@ -66,19 +66,39 @@ class Eosite_Lve_Schema_Sitemap {
 			$upload_date .= 'T00:00:00+00:00';
 		}
 
+		$poster = ( 'wide' === $slot && ! empty( $post_videos['poster'] ) ) ? (string) $post_videos['poster'] : '';
+		$primary_thumb = Eosite_Lve_Thumbs::resolve_thumb_url( $vid, $poster );
+		$thumbs = array_values(
+			array_unique(
+				array_filter(
+					array(
+						esc_url_raw( $primary_thumb ),
+						esc_url_raw( (string) ( $vid['thumb_url'] ?? '' ) ),
+						esc_url_raw( (string) ( $vid['thumb_hq'] ?? '' ) ),
+					)
+				)
+			)
+		);
+
 		$schema = array(
 			'@context'     => 'https://schema.org',
 			'@type'        => 'VideoObject',
 			'name'         => 'short' === $slot ? $title . ' (Short)' : $title,
 			'description'  => wp_strip_all_tags( $excerpt ),
-			'thumbnailUrl' => array(
-				esc_url_raw( (string) $vid['thumb_url'] ),
-				esc_url_raw( (string) $vid['thumb_hq'] ),
-			),
+			'thumbnailUrl' => $thumbs,
 			'uploadDate'   => $upload_date,
 			'contentUrl'   => esc_url_raw( (string) $vid['watch_url'] ),
 			'embedUrl'     => esc_url_raw( (string) $vid['embed_url'] ),
 		);
+
+		if ( 'wide' === $slot && Eosite_Lve_Settings::get( 'seek_to_action', 1 ) ) {
+			$sep = ( false === strpos( (string) $vid['watch_url'], '?' ) ) ? '?' : '&';
+			$schema['potentialAction'] = array(
+				'@type'       => 'SeekToAction',
+				'target'      => esc_url_raw( (string) $vid['watch_url'] ) . $sep . 't={seek_to_second_number}',
+				'startOffset-input' => 'required name=seek_to_second_number',
+			);
+		}
 
 		$duration = (string) ( $post_videos['duration'] ?? '' );
 		if ( '' !== $duration && 'wide' === $slot ) {
@@ -210,7 +230,10 @@ class Eosite_Lve_Schema_Sitemap {
 				$dur   = 'wide' === $entry['slot'] ? Eosite_Lve_Inventory::iso_duration_to_seconds( (string) ( $item['duration'] ?? '' ) ) : 0;
 
 				echo "    <video:video>\n";
-				echo '      <video:thumbnail_loc>' . esc_url( (string) $vid['thumb_url'] ) . "</video:thumbnail_loc>\n";
+				$thumb_loc = Eosite_Lve_Thumbs::resolve_thumb_url( $vid, 'wide' === $entry['slot'] ? (string) ( $item['poster'] ?? '' ) : '' );
+				if ( '' !== $thumb_loc ) {
+					echo '      <video:thumbnail_loc>' . esc_url( $thumb_loc ) . "</video:thumbnail_loc>\n";
+				}
 				echo '      <video:title>' . esc_html( $vname ) . "</video:title>\n";
 				echo '      <video:description>' . esc_html( $desc ) . "</video:description>\n";
 				echo '      <video:player_loc>' . esc_url( (string) $vid['embed_url'] ) . "</video:player_loc>\n";

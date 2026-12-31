@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Eosite_Lve_Inventory {
 
 	/**
-	 * Parse a YouTube URL or 11-character video ID into normalized details.
+	 * Parse a YouTube URL/ID or Vimeo URL into normalized details.
 	 *
 	 * @param string $raw Raw URL or ID.
 	 * @return array<string, string>|null
@@ -21,6 +21,25 @@ class Eosite_Lve_Inventory {
 		$raw = trim( $raw );
 		if ( '' === $raw ) {
 			return null;
+		}
+
+		// Vimeo support (vimeo.com/123456 or player.vimeo.com/video/123456).
+		if ( preg_match( '#^https?://(?:www\.|player\.)?vimeo\.com/(?:video/|channels/[^/]+/|groups/[^/]+/videos/)?(\d{5,15})(?:[/?\#]|$)#i', $raw, $vm ) ) {
+			$vid_id = $vm[1];
+			$start  = 0;
+			if ( preg_match( '/#t=([0-9hms]+)/i', $raw, $tm ) ) {
+				$start = self::parse_start_seconds( $tm[1] );
+			}
+			return array(
+				'provider'  => 'vimeo',
+				'id'        => $vid_id,
+				'watch_url' => 'https://vimeo.com/' . $vid_id,
+				'embed_url' => 'https://player.vimeo.com/video/' . $vid_id . '?dnt=1',
+				'thumb_url' => '',
+				'thumb_hq'  => '',
+				'start'     => (string) $start,
+				'format'    => 'wide',
+			);
 		}
 
 		$id    = '';
@@ -64,7 +83,7 @@ class Eosite_Lve_Inventory {
 
 		$privacy     = (bool) Eosite_Lve_Settings::get( 'privacy_enhanced', 1 );
 		$embed_host  = $privacy ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
-		$res         = (string) Eosite_Lve_Settings::get( 'max_thumbnail_res', 'hqdefault' );
+		$res         = (string) Eosite_Lve_Settings::get( 'max_thumbnail_res', 'maxresdefault' );
 		$is_short    = ( false !== stripos( $raw, '/shorts/' ) );
 		$watch_url   = $is_short ? 'https://www.youtube.com/shorts/' . $id : 'https://www.youtube.com/watch?v=' . $id;
 		$embed_url   = $embed_host . '/embed/' . $id;
@@ -72,6 +91,7 @@ class Eosite_Lve_Inventory {
 		$thumb_hq    = 'https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg';
 
 		return array(
+			'provider'  => 'youtube',
 			'id'        => $id,
 			'watch_url' => $watch_url,
 			'embed_url' => $embed_url,
@@ -213,6 +233,7 @@ class Eosite_Lve_Inventory {
 		$short_raw   = (string) get_post_meta( $post_id, EOSITE_LVE_META_SHORT, true );
 		$duration    = (string) get_post_meta( $post_id, EOSITE_LVE_META_DURATION, true );
 		$upload_date = (string) get_post_meta( $post_id, EOSITE_LVE_META_UPLOAD_DATE, true );
+		$poster      = defined( 'EOSITE_LVE_META_POSTER' ) ? (string) get_post_meta( $post_id, EOSITE_LVE_META_POSTER, true ) : '';
 		$plays       = absint( get_post_meta( $post_id, EOSITE_LVE_META_PLAYS, true ) );
 		$jumps       = absint( get_post_meta( $post_id, EOSITE_LVE_META_CHAPTER_JUMPS, true ) );
 
@@ -228,6 +249,7 @@ class Eosite_Lve_Inventory {
 			'post_id'       => $post_id,
 			'wide'          => $wide,
 			'short'         => $short,
+			'poster'        => trim( $poster ),
 			'chapters'      => $chapters,
 			'duration'      => self::normalize_iso_duration( $duration ),
 			'duration_sec'  => self::iso_duration_to_seconds( $duration ),
@@ -319,6 +341,55 @@ class Eosite_Lve_Inventory {
 	}
 
 	/**
+	 * Fetch Vimeo metadata via public oEmbed API (zero API key required).
+	 *
+	 * @param string $video_url Vimeo URL.
+	 * @return array<string, string>|WP_Error
+	 */
+	public static function fetch_vimeo_oembed( string $video_url ) {
+		$parsed = self::parse_video( $video_url );
+		if ( ! $parsed || 'vimeo' !== ( $parsed['provider'] ?? '' ) ) {
+			return new WP_Error( 'invalid_url', __( 'Invalid Vimeo URL.', 'eosite-video-facade' ) );
+		}
+
+		$oembed_url = add_query_arg(
+			array( 'url' => $parsed['watch_url'] ),
+			'https://vimeo.com/api/oembed.json'
+		);
+
+		$response = wp_safe_remote_get(
+			$oembed_url,
+			array( 'timeout' => 8 )
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return new WP_Error( 'vimeo_oembed_error', __( 'Vimeo oEmbed returned a non-200 status.', 'eosite-video-facade' ) );
+		}
+
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $body ) ) {
+			return new WP_Error( 'vimeo_oembed_parse', __( 'Could not parse Vimeo oEmbed response.', 'eosite-video-facade' ) );
+		}
+
+		$dur_sec  = isset( $body['duration'] ) ? absint( $body['duration'] ) : 0;
+		$pub_raw  = (string) ( $body['upload_date'] ?? '' );
+		$pub_date = '' !== $pub_raw ? substr( $pub_raw, 0, 10 ) : '';
+
+		return array(
+			'provider'      => 'vimeo',
+			'id'            => $parsed['id'],
+			'title'         => sanitize_text_field( (string) ( $body['title'] ?? '' ) ),
+			'author_name'   => sanitize_text_field( (string) ( $body['author_name'] ?? '' ) ),
+			'thumbnail_url' => esc_url_raw( (string) ( $body['thumbnail_url'] ?? '' ) ),
+			'duration'      => $dur_sec > 0 ? self::normalize_iso_duration( (string) $dur_sec ) : '',
+			'upload_date'   => $pub_date,
+			'source'        => 'vimeo_oembed',
+		);
+	}
+
+	/**
 	 * Fetch YouTube title via oEmbed (works with zero API key).
 	 *
 	 * @param string $video_url YouTube URL or ID.
@@ -327,7 +398,10 @@ class Eosite_Lve_Inventory {
 	public static function fetch_oembed_metadata( string $video_url ) {
 		$parsed = self::parse_video( $video_url );
 		if ( ! $parsed ) {
-			return new WP_Error( 'invalid_url', __( 'Invalid YouTube URL or video ID.', 'eosite-lite-video-embed' ) );
+			return new WP_Error( 'invalid_url', __( 'Invalid YouTube or Vimeo URL.', 'eosite-video-facade' ) );
+		}
+		if ( 'vimeo' === ( $parsed['provider'] ?? '' ) ) {
+			return self::fetch_vimeo_oembed( $parsed['watch_url'] );
 		}
 
 		$oembed_url = add_query_arg(
@@ -349,12 +423,12 @@ class Eosite_Lve_Inventory {
 			return $response;
 		}
 		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return new WP_Error( 'oembed_http_error', __( 'YouTube oEmbed returned a non-200 status.', 'eosite-lite-video-embed' ) );
+			return new WP_Error( 'oembed_http_error', __( 'YouTube oEmbed returned a non-200 status.', 'eosite-video-facade' ) );
 		}
 
 		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $body ) ) {
-			return new WP_Error( 'oembed_parse_error', __( 'Could not parse YouTube oEmbed response.', 'eosite-lite-video-embed' ) );
+			return new WP_Error( 'oembed_parse_error', __( 'Could not parse YouTube oEmbed response.', 'eosite-video-facade' ) );
 		}
 
 		return array(
@@ -377,7 +451,10 @@ class Eosite_Lve_Inventory {
 	public static function fetch_youtube_metadata( string $video_url ) {
 		$parsed = self::parse_video( $video_url );
 		if ( ! $parsed ) {
-			return new WP_Error( 'invalid_url', __( 'Invalid YouTube URL or video ID.', 'eosite-lite-video-embed' ) );
+			return new WP_Error( 'invalid_url', __( 'Invalid YouTube or Vimeo URL.', 'eosite-video-facade' ) );
+		}
+		if ( 'vimeo' === ( $parsed['provider'] ?? '' ) ) {
+			return self::fetch_vimeo_oembed( $parsed['watch_url'] );
 		}
 
 		$api_key = trim( (string) Eosite_Lve_Settings::get( 'youtube_api_key', '' ) );
@@ -426,7 +503,7 @@ class Eosite_Lve_Inventory {
 			return $response;
 		}
 		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return new WP_Error( 'yt_api_error', __( 'YouTube Data API request failed.', 'eosite-lite-video-embed' ) );
+			return new WP_Error( 'yt_api_error', __( 'YouTube Data API request failed.', 'eosite-video-facade' ) );
 		}
 
 		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );

@@ -2,13 +2,13 @@
   "$schema": "https://schemas.wp.org/trunk/block.json",
   "apiVersion": 3,
   "name": "eosite-lve/video-card",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "EOSITE Video Card",
   "category": "media",
   "icon": "video-alt3",
-  "description": "Zero-bloat click-to-load YouTube lite facade card with optional Key Moments chapter pills.",
-  "keywords": ["youtube", "video", "lite", "facade", "seo", "chapters"],
-  "textdomain": "eosite-lite-video-embed",
+  "description": "Zero-bloat YouTube & Vimeo click-to-load facade card with local thumbnail cache, custom poster, and Key Moments chapter pills.",
+  "keywords": ["youtube", "vimeo", "video", "facade", "seo", "chapters"],
+  "textdomain": "eosite-video-facade",
   "supports": {
     "html": false,
     "align": ["wide", "full"]
@@ -23,6 +23,10 @@
       "default": "both"
     },
     "title": {
+      "type": "string",
+      "default": ""
+    },
+    "posterUrl": {
       "type": "string",
       "default": ""
     },
